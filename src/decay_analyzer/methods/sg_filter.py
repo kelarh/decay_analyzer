@@ -67,7 +67,7 @@ def _savgol_local_fit(y: np.ndarray, window_length: int, polyorder: int) -> np.n
 def run_sg_filter_analysis(
     delta_input,
     outdir: str | None = None,
-    window_length: int = 90,
+    window_length: int = 180,
     polyorder: int = 1,
     make_plot: bool = True,
 ):
