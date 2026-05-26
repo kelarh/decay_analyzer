@@ -20,6 +20,8 @@ from decay_analyzer.methods.sg_filter import run_sg_filter_analysis
 
 
 def test_three_methods_delta_a_export_csv() -> None:
+    make_plot = True
+
     outdir = Path("tests") / "outputs"
     outdir.mkdir(parents=True, exist_ok=True)
 
@@ -27,7 +29,7 @@ def test_three_methods_delta_a_export_csv() -> None:
     gcrs_csv = process_sp3_to_gcrf_csv(str(sp3_path), str(Path("examples") / "GRACE-A_2017_09_07.csv"))
     gcrs_df = pd.read_csv(gcrs_csv)
 
-    run = RunParams(csv=gcrs_csv, hours=6.0, outdir=str(outdir))
+    run = RunParams(csv=gcrs_csv, hours=24.0, outdir=str(outdir))
     sat = SatelliteParams()
     orbit = OrbitPhysicsParams()
 
@@ -35,29 +37,32 @@ def test_three_methods_delta_a_export_csv() -> None:
         "energy": run_energy_method_analysis(
             EnergyMethodConfig(run=run, sat=sat, orbit=orbit),
             gcrs_input=gcrs_df,
-            make_plot=False,
+            make_plot=make_plot,
         ),
         "gauss": run_gauss_variational_analysis(
             GaussVariationalConfig(run=run, sat=sat, orbit=orbit),
             gcrs_input=gcrs_df,
-            make_plot=False,
+            make_plot=make_plot,
         ),
         "dsst": run_dsst_average_analysis(
             DecayExtractionConfig(run_params=run, sat_params=sat, physics_params=orbit),
             gcrs_input=gcrs_df,
-            make_plot=False,
+            make_plot=make_plot,
         ),
     }
 
     dsst_sg_result = run_sg_filter_analysis(
         results["dsst"]["delta_a_df"][["t_hour", "delta_a_m"]],
         outdir=str(outdir),
-        window_length=90,
+        window_length=180,
         polyorder=1,
-        make_plot=False,
+        make_plot=make_plot,
     )
     assert dsst_sg_result["csv"] is not None
     assert Path(dsst_sg_result["csv"]).exists()
+    if make_plot:
+        assert dsst_sg_result["png"] is not None
+        assert Path(dsst_sg_result["png"]).exists()
 
     merged = None
     for method_name, result in results.items():
@@ -68,6 +73,11 @@ def test_three_methods_delta_a_export_csv() -> None:
         csv_path = result["csv"]
         assert csv_path is not None
         assert Path(csv_path).exists()
+
+        if make_plot:
+            png_path = result["png"]
+            assert png_path is not None
+            assert Path(png_path).exists()
 
         if method_name == "dsst":
             method_delta = dsst_sg_result["delta_a_df"][["t_hour", "delta_a_sg_m"]].rename(
