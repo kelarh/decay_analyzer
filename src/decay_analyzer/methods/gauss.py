@@ -3,6 +3,7 @@ import os
 
 import numpy as np
 import pandas as pd
+from tqdm import tqdm
 
 from ..data.params_config import GaussVariationalConfig, OrbitPhysicsParams
 from ..data.sp3_gcrf import load_gcrs_data
@@ -30,7 +31,7 @@ def array_to_vector(x):
     return Vector3D(float(x[0]), float(x[1]), float(x[2]))
 
 
-def run_gauss_variational_analysis(cfg: GaussVariationalConfig, gcrs_input=None, make_plot=True):
+def run_gauss_variational_analysis(cfg: GaussVariationalConfig, gcrs_input=None, make_plot=True, show_progress: bool = True):
     """执行路径 2：高斯变分数值法分析。
 
     核心特点：
@@ -62,6 +63,9 @@ def run_gauss_variational_analysis(cfg: GaussVariationalConfig, gcrs_input=None,
     total = len(observations)
     start_time = time.perf_counter()
     update_every = max(1, total // PROGRESS_UPDATES)
+    pbar = None
+    if show_progress:
+        pbar = tqdm(total=total, desc="gauss", unit="step")
     atmosphere, body_frame = build_jb2008_atmosphere(
         fe=cfg.orbit.earth_flattening,
         gravity_degree=cfg.orbit.gravity_degree,
@@ -148,19 +152,25 @@ def run_gauss_variational_analysis(cfg: GaussVariationalConfig, gcrs_input=None,
                 cfg.orbit.earth_angular_velocity,
             )
 
-        if (obs_index + 1) % update_every == 0 or (obs_index + 1) == total:
-            elapsed = time.perf_counter() - start_time
-            avg = elapsed / (obs_index + 1)
-            eta = avg * (total - obs_index - 1)
-            filled = int(PROGRESS_BAR_WIDTH * (obs_index + 1) / total)
-            bar = "#" * filled + "-" * (PROGRESS_BAR_WIDTH - filled)
-            print(
-                f"\r[{bar}] {obs_index + 1}/{total} elapsed {elapsed:.1f}s eta {eta:.1f}s",
-                end="",
-                flush=True,
-            )
+        if show_progress:
+            pbar.update(1)
+        else:
+            if (obs_index + 1) % update_every == 0 or (obs_index + 1) == total:
+                elapsed = time.perf_counter() - start_time
+                avg = elapsed / (obs_index + 1)
+                eta = avg * (total - obs_index - 1)
+                filled = int(PROGRESS_BAR_WIDTH * (obs_index + 1) / total)
+                bar = "#" * filled + "-" * (PROGRESS_BAR_WIDTH - filled)
+                print(
+                    f"\r[{bar}] {obs_index + 1}/{total} elapsed {elapsed:.1f}s eta {eta:.1f}s",
+                    end="",
+                    flush=True,
+                )
 
-    print()
+    if pbar is not None:
+        pbar.close()
+    else:
+        print()
     run_elapsed = time.perf_counter() - start_time
 
     t_sec = np.array(t_sec)

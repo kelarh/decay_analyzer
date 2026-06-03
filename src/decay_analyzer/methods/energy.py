@@ -9,6 +9,7 @@ import os
 
 import numpy as np
 import pandas as pd
+from tqdm import tqdm
 
 from ..data.sp3_gcrf import load_gcrs_data
 from ..data.params_config import EnergyMethodConfig
@@ -30,6 +31,7 @@ def run_energy_method_analysis(
     cfg: EnergyMethodConfig,
     gcrs_input=None,
     make_plot: bool = True,
+    show_progress: bool = True,
 ):
     """执行能量法主流程并输出 CSV。
 
@@ -69,6 +71,9 @@ def run_energy_method_analysis(
     total = len(observations)
     start_time = time.perf_counter()
     update_every = max(1, total // PROGRESS_UPDATES)
+    pbar = None
+    if show_progress:
+        pbar = tqdm(total=total, desc="energy", unit="step")
     mu = cfg.orbit.earth_mu
     frame = FramesFactory.getGCRF()
     cd_a_over_m = cfg.sat.bc
@@ -109,19 +114,25 @@ def run_energy_method_analysis(
         v_dot_drag.append(power_per_mass)
         da_dt.append(da_dt_now)
 
-        if (index + 1) % update_every == 0 or (index + 1) == total:
-            elapsed = time.perf_counter() - start_time
-            avg = elapsed / (index + 1)
-            eta = avg * (total - index - 1)
-            filled = int(PROGRESS_BAR_WIDTH * (index + 1) / total)
-            bar = "#" * filled + "-" * (PROGRESS_BAR_WIDTH - filled)
-            print(
-                f"\r[{bar}] {index + 1}/{total} elapsed {elapsed:.1f}s eta {eta:.1f}s",
-                end="",
-                flush=True,
-            )
+        if show_progress:
+            pbar.update(1)
+        else:
+            if (index + 1) % update_every == 0 or (index + 1) == total:
+                elapsed = time.perf_counter() - start_time
+                avg = elapsed / (index + 1)
+                eta = avg * (total - index - 1)
+                filled = int(PROGRESS_BAR_WIDTH * (index + 1) / total)
+                bar = "#" * filled + "-" * (PROGRESS_BAR_WIDTH - filled)
+                print(
+                    f"\r[{bar}] {index + 1}/{total} elapsed {elapsed:.1f}s eta {eta:.1f}s",
+                    end="",
+                    flush=True,
+                )
 
-    print()
+    if pbar is not None:
+        pbar.close()
+    else:
+        print()
     run_elapsed = time.perf_counter() - start_time
 
     t_sec = np.array(t_sec, dtype=float)
