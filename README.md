@@ -51,7 +51,7 @@ from decay_analyzer import run_sg_filter_analysis
 
 ## 📂 示例数据
 
-`examples/` 目录包含示例轨道数据（如 `GRACE-A_2017_09_07.csv`、`.sp3` 文件等），可用于验证和复现输出。
+`examples/` 目录包含示例轨道数据（`.sp3` 文件等），可用于验证和复现输出。
 
 ## 🧪 运行测试
 
